@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generative Game Asset Engine</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--muted:#9aa8c2;--line:#27334c;--accent:#9b8cff;--text:#edf1ff}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#20264a 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
+    .wrap{max-width:1100px;margin:auto;padding:36px 22px 70px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:28px}
+    .eyebrow{color:#b8adff;text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:700}.title{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:8px 0}.sub{color:var(--muted);max-width:680px}
+    .pill{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:#c6d1e8;font-size:12px}
+    .layout{display:grid;grid-template-columns:minmax(280px,390px) 1fr;gap:18px}.panel{background:rgba(18,26,45,.92);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 60px #0003}
+    label{display:block;font-size:13px;color:#cbd5eb;margin:14px 0 7px}textarea,input,select{width:100%;background:#0b1325;border:1px solid #2b3854;color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;outline:none}textarea:focus,input:focus,select:focus{border-color:var(--accent)}textarea{min-height:120px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.check{display:flex;align-items:center;gap:9px;color:#cbd5eb;font-size:13px;margin:16px 0}.check input{width:auto}
+    button{border:0;border-radius:10px;background:linear-gradient(110deg,#8878ff,#b17bff);color:#0b1020;font-weight:800;padding:12px 16px;cursor:pointer;width:100%;margin-top:10px}button:disabled{opacity:.55;cursor:wait}
+    .status{color:var(--muted);font-size:13px;min-height:22px;margin-top:10px}.preview{min-height:420px;display:grid;place-items:center;background:linear-gradient(45deg,#0d1528,#101a30);border:1px dashed #34415e;border-radius:14px;overflow:hidden}
+    .preview img{max-width:100%;max-height:600px;object-fit:contain}.placeholder{text-align:center;color:var(--muted);padding:30px}.placeholder b{display:block;color:#dce4fa;font-size:16px;margin-bottom:6px}
+    .resultbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:14px 0}.download{color:#c6baff;text-decoration:none;font-weight:700}.history{margin-top:24px}.history h2{font-size:17px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px}.thumb{background:#0b1325;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}.thumb img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.thumb span{display:block;padding:7px;font-size:11px;color:#cbd5eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    @media(max-width:780px){.layout{grid-template-columns:1fr}.preview{min-height:300px}.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div><div class="eyebrow">AI-powered creative toolkit</div><h1 class="title">Generative Game<br>Asset Engine</h1><p class="sub">Turn a text idea into a 2D game-art asset. Generate, optionally remove the background, and download your PNG.</p></div>
+      <span class="pill" id="apiStatus">Checking API…</span>
+    </header>
+    <section class="layout">
+      <form class="panel" id="form">
+        <div class="eyebrow">Create an asset</div>
+        <label for="prompt">Describe your asset</label>
+        <textarea id="prompt" minlength="4" maxlength="600" required placeholder="A medieval fantasy sword with a glowing blue crystal in the hilt…"></textarea>
+        <div class="row">
+          <div><label for="category">Asset category</label><select id="category"><option>weapon</option><option>character</option><option>prop</option><option>environment</option><option>collectible</option><option>vehicle</option></select></div>
+          <div><label for="style">Art style</label><select id="style"><option>stylized fantasy game art</option><option>low-poly 3D-inspired art</option><option>pixel art</option><option>hand-painted RPG art</option><option>sci-fi game concept art</option><option>cartoon game art</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="width">Width</label><select id="width"><option>512</option><option>768</option><option>384</option><option>256</option></select></div>
+          <div><label for="steps">Inference steps</label><select id="steps"><option>4</option><option>2</option><option>1</option><option>3</option></select></div>
+        </div>
+        <label for="seed">Seed (optional)</label><input id="seed" type="number" placeholder="Random seed">
+        <label class="check"><input id="removeBg" type="checkbox"> Remove background (requires rembg)</label>
+        <button id="generate" type="submit">Generate game asset</button>
+        <div class="status" id="status" role="status"></div>
+      </form>
+      <section class="panel">
+        <div class="eyebrow">Generation preview</div>
+        <div class="preview" id="preview"><div class="placeholder"><b>Your asset appears here</b>Enter a prompt and start generating.</div></div>
+        <div class="resultbar"><span class="status" id="meta">No asset generated yet.</span><a class="download" id="download" hidden>Download PNG ↓</a></div>
+      </section>
+    </section>
+    <section class="history">
+      <h2>Recent generations</h2><div class="grid" id="history"><span class="status">Your generated assets will appear here.</span></div>
+    </section>
+  </main>
+<script>
+const $=id=>document.getElementById(id);
+async function checkApi(){try{const r=await fetch('/api/health');if(!r.ok)throw Error();const d=await r.json();$('apiStatus').textContent='API online · '+d.model;}catch{$('apiStatus').textContent='API unavailable';}}
+function showAsset(a){$('preview').innerHTML='';const img=document.createElement('img');img.src=a.image_url;$('preview').append(img);$('download').href=a.download_url;$('download').hidden=false;$('download').setAttribute('download',(a.id||'game-asset')+'.png');$('meta').textContent=(a.category||'asset')+' · '+(a.width||512)+'×'+(a.height||512); }
+function addHistory(a){const card=document.createElement('div');card.className='thumb';const img=document.createElement('img');img.src=a.image_url;img.alt=a.prompt||'Generated asset';const span=document.createElement('span');span.textContent=a.prompt||a.id;card.append(img,span);card.addEventListener('click',()=>showAsset(a));$('history').prepend(card);}
+async function loadHistory(){try{const r=await fetch('/api/assets');const items=await r.json();$('history').innerHTML='';items.forEach(addHistory);if(!items.length)$('history').textContent='No generations yet.';}catch{$('history').textContent='Could not load history.';}}
+$('form').addEventListener('submit',async e=>{e.preventDefault();const btn=$('generate');btn.disabled=true;btn.textContent='Generating…';$('status').textContent='Loading the model or generating your image. The first run can take several minutes.';try{const width=Number($('width').value);const body={prompt:$('prompt').value,category:$('category').value,style:$('style').value,width,height:width,steps:Number($('steps').value),remove_background:$('removeBg').checked};if($('seed').value!=='')body.seed=Number($('seed').value);const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.detail||'Generation failed');showAsset(data);$('status').textContent=data.processing_note;addHistory(data);}catch(err){$('status').textContent='Error: '+err.message;}finally{btn.disabled=false;btn.textContent='Generate game asset';}});
+checkApi();loadHistory();
+</script>
+</body>
+</html>
