@@ -32,7 +32,6 @@ def _get_pipeline():
         _pipeline = AutoPipelineForText2Image.from_pretrained(MODEL_ID, **kwargs)
         _pipeline = _pipeline.to("cuda" if use_cuda else "cpu")
         if not use_cuda:
-            # Keeps CPU inference memory use more manageable.
             try:
                 _pipeline.enable_attention_slicing()
             except Exception:
@@ -60,7 +59,9 @@ def generate_image(
     pipe = _get_pipeline()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     generator = torch.Generator(device=device)
-    if seed is not None:
+    if seed is None:
+        generator.seed()
+    else:
         generator.manual_seed(seed)
 
     result = pipe(
